@@ -6,6 +6,7 @@ local converters = require("string-manipulation.converters")
 function M.show_switch_case(saved_selection)
   -- Tokenize the text
   local words = converters.tokenize(saved_selection.text)
+  local has_multiline_preview = false
 
   -- Build items with preview of converted text
   local items = {}
@@ -35,9 +36,17 @@ function M.show_switch_case(saved_selection)
       preview_text = fmt.converter(saved_selection.text)
     end
 
+    if preview_text:find("\n", 1, true) then
+      has_multiline_preview = true
+    end
+
     table.insert(items, {
       text = fmt.name,
       preview_text = preview_text,
+      preview = {
+        text = preview_text,
+        loc = false,
+      },
       converter = fmt.converter,
       words = words,
       needs_words = fmt.needs_words,
@@ -54,7 +63,14 @@ function M.show_switch_case(saved_selection)
   snacks.picker.pick({
     title = "String Manipulation",
     items = items,
-    format = function(item, picker)
+    preview = has_multiline_preview and "preview" or nil,
+    format = function(item, _picker)
+      if has_multiline_preview then
+        return {
+          { item.text, "Comment" },
+        }
+      end
+
       -- Show: "snake_case -> my_variable_name"
       return {
         { item.text, "Comment" },
@@ -62,7 +78,7 @@ function M.show_switch_case(saved_selection)
         { item.preview_text, "String" },
       }
     end,
-    layout = { preset = "select" },
+    layout = { preset = has_multiline_preview and "vertical" or "select" },
     actions = {
       confirm = function(picker, item)
         picker:close()
@@ -82,7 +98,7 @@ function M.show_switch_case(saved_selection)
             saved_selection.start_col - 1,
             saved_selection.end_row - 1,
             saved_selection.end_col,
-            { converted }
+            vim.split(converted, "\n", { plain = true })
           )
         end)
       end,
